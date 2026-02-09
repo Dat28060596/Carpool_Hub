@@ -32,6 +32,19 @@ export const estimateTrip = (
   const totalPeople = coRiderCount + 1;
   const splitFare = Math.ceil(roundedFullFare / totalPeople);
 
+  // Mock Co-rider location: Random offset within ~300-500m of pickup
+  // This simulates the co-rider being nearby
+  const offsetLat = (Math.random() - 0.5) * 0.005;
+  const offsetLng = (Math.random() - 0.5) * 0.005;
+
+  const coRiderLocation: Location = {
+    id: 'corider-loc',
+    name: 'Co-rider Location',
+    address: 'Nearby',
+    lat: pickup.lat + offsetLat,
+    lng: pickup.lng + offsetLng
+  };
+
   return {
     id: `TRIP-${Date.now()}`,
     pickup,
@@ -42,6 +55,7 @@ export const estimateTrip = (
     splitFare: splitFare,
     estimatedTime: Math.ceil(distanceKm * 3) + 5, // Mock time
     userPreferences,
+    coRiderLocation,
   };
 };
 

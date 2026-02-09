@@ -1,12 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { Location, RideStatus } from '../types';
+import { MOCK_CO_RIDER } from '../constants';
 
 interface Props {
   pickup: Location | null;
   dropoff: Location | null;
   status: RideStatus;
   allLocations?: Location[];
+  userLocation?: Location;
+  coRiderLocation?: Location;
   onLocationSelect?: (location: Location) => void;
   onPickupDragEnd?: (lat: number, lng: number) => void;
   onDropoffDragEnd?: (lat: number, lng: number) => void;
@@ -14,6 +17,7 @@ interface Props {
 
 const LeafletMap: React.FC<Props> = ({ 
   pickup, dropoff, status, allLocations = [], 
+  userLocation, coRiderLocation,
   onLocationSelect, onPickupDragEnd, onDropoffDragEnd 
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -23,6 +27,10 @@ const LeafletMap: React.FC<Props> = ({
   const backgroundMarkersRef = useRef<{ [key: string]: L.Marker }>({});
   const pickupMarkerRef = useRef<L.Marker | null>(null);
   const dropoffMarkerRef = useRef<L.Marker | null>(null);
+  
+  // New Refs for User and Co-rider
+  const userMarkerRef = useRef<L.Marker | null>(null);
+  const coRiderMarkerRef = useRef<L.Marker | null>(null);
   
   const routeLineRef = useRef<L.Polyline | null>(null);
   const carMarkerRef = useRef<L.Marker | null>(null);
@@ -58,14 +66,11 @@ const LeafletMap: React.FC<Props> = ({
     if (!mapInstanceRef.current) return;
     const map = mapInstanceRef.current;
 
-    // Identify which IDs are currently active (Pickup or Dropoff)
-    // We do NOT want to show a gray landmark dot underneath the active blue/red pin
     const activeIds = new Set<string>();
     if (pickup) activeIds.add(pickup.id);
     if (dropoff) activeIds.add(dropoff.id);
 
     allLocations.forEach(loc => {
-      // If this location is currently the pickup or dropoff, remove its background marker
       if (activeIds.has(loc.id)) {
         if (backgroundMarkersRef.current[loc.id]) {
           backgroundMarkersRef.current[loc.id].remove();
@@ -74,7 +79,6 @@ const LeafletMap: React.FC<Props> = ({
         return;
       }
 
-      // Otherwise, ensure it exists
       if (!backgroundMarkersRef.current[loc.id]) {
         const icon = L.divIcon({
           className: 'custom-pin-landmark',
@@ -94,7 +98,6 @@ const LeafletMap: React.FC<Props> = ({
       }
     });
 
-    // Cleanup markers that are no longer in allLocations
     Object.keys(backgroundMarkersRef.current).forEach(id => {
         if (!allLocations.find(l => l.id === id) || activeIds.has(id)) {
             backgroundMarkersRef.current[id].remove();
@@ -116,7 +119,6 @@ const LeafletMap: React.FC<Props> = ({
     const map = mapInstanceRef.current;
 
     if (location && (status === RideStatus.IDLE || status === RideStatus.MATCHING || status === RideStatus.MATCHED || status === RideStatus.IN_PROGRESS)) {
-        // Create Icon
         const isInteractive = status === RideStatus.IDLE;
         const icon = L.divIcon({
             className: `custom-pin-${type}`,
@@ -134,27 +136,19 @@ const LeafletMap: React.FC<Props> = ({
         });
 
         if (!markerRef.current) {
-            // Create Marker
             const marker = L.marker([location.lat, location.lng], { 
                 icon, 
                 draggable: isInteractive,
                 zIndexOffset: 1000 
             }).addTo(map);
 
-            // Drag Event
             marker.on('dragend', (e) => {
                 const newPos = e.target.getLatLng();
                 if (onDragEnd) onDragEnd(newPos.lat, newPos.lng);
             });
             
-            // Click Event (for focus?) - optional
-            marker.on('click', () => {
-               // Could trigger focus logic here if needed
-            });
-
             markerRef.current = marker;
         } else {
-            // Update Marker
             markerRef.current.setLatLng([location.lat, location.lng]);
             markerRef.current.setIcon(icon);
             markerRef.current.setZIndexOffset(1000);
@@ -165,7 +159,6 @@ const LeafletMap: React.FC<Props> = ({
             }
         }
     } else {
-        // Remove Marker
         if (markerRef.current) {
             markerRef.current.remove();
             markerRef.current = null;
@@ -173,18 +166,112 @@ const LeafletMap: React.FC<Props> = ({
     }
   };
 
-  // 4. Update Pickup Marker
   useEffect(() => {
     updateActiveMarker('pickup', pickup, pickupMarkerRef, '#3b82f6', onPickupDragEnd);
   }, [pickup, status]);
 
-  // 5. Update Dropoff Marker
   useEffect(() => {
     updateActiveMarker('dropoff', dropoff, dropoffMarkerRef, '#ef4444', onDropoffDragEnd);
   }, [dropoff, status]);
 
+  // 4. Handle Special Markers (User & Co-rider)
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+    const map = mapInstanceRef.current;
 
-  // 6. Draw Route
+    // --- User Location Marker ---
+    if (userLocation) {
+        const userIcon = L.divIcon({
+            className: 'user-location',
+            // Blue dot with pulse ring
+            html: `
+              <div style="position: relative; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;">
+                <div style="
+                    position: absolute;
+                    width: 24px; 
+                    height: 24px; 
+                    background-color: rgba(59, 130, 246, 0.3); 
+                    border-radius: 50%;
+                    animation: pulse 2s infinite;
+                "></div>
+                <div style="
+                    position: relative;
+                    width: 12px; 
+                    height: 12px; 
+                    background-color: #2563eb; 
+                    border: 2px solid white; 
+                    border-radius: 50%; 
+                    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                "></div>
+              </div>
+            `,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+        });
+
+        if (!userMarkerRef.current) {
+            userMarkerRef.current = L.marker([userLocation.lat, userLocation.lng], { 
+                icon: userIcon, 
+                zIndexOffset: 500 
+            }).addTo(map);
+        } else {
+            userMarkerRef.current.setLatLng([userLocation.lat, userLocation.lng]);
+            userMarkerRef.current.setIcon(userIcon);
+        }
+    } else if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+    }
+
+    // --- Co-rider Location Marker ---
+    if (coRiderLocation && (status === RideStatus.MATCHED || status === RideStatus.IN_PROGRESS)) {
+        const coRiderIcon = L.divIcon({
+            className: 'corider-location',
+            html: `
+                <div style="position: relative;">
+                    <img src="${MOCK_CO_RIDER.photoUrl}" style="
+                        width: 24px; 
+                        height: 24px; 
+                        border-radius: 50%; 
+                        border: 2px solid #22c55e;
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                        object-fit: cover;
+                    "/>
+                    <div style="
+                        position: absolute;
+                        bottom: -4px;
+                        left: 50%;
+                        transform: translateX(-50%);
+                        width: 0; 
+                        height: 0; 
+                        border-left: 4px solid transparent;
+                        border-right: 4px solid transparent;
+                        border-top: 5px solid #22c55e;
+                    "></div>
+                </div>
+            `,
+            iconSize: [24, 30],
+            iconAnchor: [12, 30],
+        });
+
+        if (!coRiderMarkerRef.current) {
+            coRiderMarkerRef.current = L.marker([coRiderLocation.lat, coRiderLocation.lng], { 
+                icon: coRiderIcon, 
+                zIndexOffset: 1500 
+            }).addTo(map);
+        } else {
+            coRiderMarkerRef.current.setLatLng([coRiderLocation.lat, coRiderLocation.lng]);
+            coRiderMarkerRef.current.setIcon(coRiderIcon);
+        }
+    } else if (coRiderMarkerRef.current) {
+        coRiderMarkerRef.current.remove();
+        coRiderMarkerRef.current = null;
+    }
+
+  }, [userLocation, coRiderLocation, status]);
+
+
+  // 5. Draw Route
   useEffect(() => {
     if (!mapInstanceRef.current) return;
     const map = mapInstanceRef.current;
@@ -206,13 +293,6 @@ const LeafletMap: React.FC<Props> = ({
           lineCap: 'round'
         }).addTo(map);
       }
-      
-      // Auto fit bounds only initially or when locations change drastically?
-      // For now, let's keep it simple and fit bounds if it's not a small drag
-      // Actually, fitting bounds on every drag end is annoying. 
-      // We should only fit bounds if the route changed significantly or init.
-      // Leaving out auto-fit on drag for better UX.
-
     } else {
       if (routeLineRef.current) {
         routeLineRef.current.remove();
@@ -221,7 +301,7 @@ const LeafletMap: React.FC<Props> = ({
     }
   }, [pickup, dropoff]);
 
-  // 7. Car Animation
+  // 6. Car Animation
   useEffect(() => {
     if (!mapInstanceRef.current) return;
     const map = mapInstanceRef.current;
@@ -287,6 +367,13 @@ const LeafletMap: React.FC<Props> = ({
       <div className="absolute bottom-24 left-2 text-[10px] text-gray-500 bg-white/80 px-2 py-0.5 rounded pointer-events-none z-[400]">
         Free Map by OSM & CartoDB
       </div>
+      <style>{`
+        @keyframes pulse {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            50% { transform: scale(1.5); opacity: 0.4; }
+            100% { transform: scale(0.8); opacity: 0.8; }
+        }
+      `}</style>
     </div>
   );
 };

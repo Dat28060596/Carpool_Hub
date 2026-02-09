@@ -40,6 +40,7 @@ export interface TripDetails {
   splitFare: number; // The cost per person
   estimatedTime: number; // minutes
   userPreferences: string[]; // User's selected preferences
+  coRiderLocation?: Location; // Location of the matched co-rider
 }
 
 export interface SafetyAlert {

@@ -16,6 +16,16 @@ const App: React.FC = () => {
   const [pickup, setPickup] = useState<Location>(LOCATIONS[3]); // Default Ben Thanh
   const [dropoff, setDropoff] = useState<Location>(LOCATIONS[1]); // Default Landmark 81
   const [focusedField, setFocusedField] = useState<'pickup' | 'dropoff'>('dropoff');
+
+  // User's Real-time Location (Simulated)
+  // For this demo, we'll place the user slightly offset from Ben Thanh to distinguish "Me" from "Pickup"
+  const [userLocation, setUserLocation] = useState<Location>({
+    id: 'user-geo',
+    name: 'My Current Location',
+    address: 'Near Ben Thanh',
+    lat: 10.7720, 
+    lng: 106.6975 
+  });
   
   // UI State
   const [isSheetOpen, setIsSheetOpen] = useState(true);
@@ -105,6 +115,8 @@ const App: React.FC = () => {
           dropoff={trip ? trip.dropoff : dropoff} 
           status={status} 
           allLocations={LOCATIONS}
+          userLocation={userLocation}
+          coRiderLocation={trip?.coRiderLocation}
           onLocationSelect={handleMapLocationSelect}
           onPickupDragEnd={(lat, lng) => handleDragEnd('pickup', lat, lng)}
           onDropoffDragEnd={(lat, lng) => handleDragEnd('dropoff', lat, lng)}
