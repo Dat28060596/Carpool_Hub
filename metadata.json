@@ -1,0 +1,7 @@
+{
+  "name": "DiChung Vietnam",
+  "description": "A compliant, safe, and efficient ride-pooling application for Vietnam, featuring shared rides, compliance transparency, and safety tools.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
